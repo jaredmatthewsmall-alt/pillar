@@ -311,6 +311,21 @@ void pillarSelfTest(ControlWindow *w, const QString &dir) {
         check(c5 == 200 && b5.startsWith("\xFF\xD8"), QString("remote preview picture (%1 bytes)").arg(b5.size()));
         QFile jpg(QDir(dir).filePath("18-remote-preview.jpg"));
         if (jpg.open(QIODevice::WriteOnly)) jpg.write(b5);
+        // slides carry their group, its colour and their label, for the phone's slide list
+        const Json &songs = pj::at(w->st(), "songs");
+        if (songs.is_array() && !songs.empty()) {
+            const QByteArray cmd = QByteArray(R"({"cmd":"song","id":")") + pj::str(songs[0], "id").toUtf8() + "\"}";
+            request("/api/cmd", "4321", cmd);
+            wait(900);
+            auto [c6, b6] = request("/api/state", "4321");
+            const Json st6 = Json::parse(b6.toStdString(), nullptr, false);
+            const Json &sl = pj::at(st6, "slides");
+            bool grouped = sl.is_array() && !sl.empty();
+            for (const auto &x : grouped ? sl : Json::array())
+                if (!x.contains("group") || !x.contains("color") || !x.contains("tag")) grouped = false;
+            check(grouped && pj::at(sl[0], "group").is_string() && pj::at(sl[0], "color").is_string(),
+                  "remote slides have group, colour and label: " + QString::fromUtf8(b6.mid(b6.indexOf("\"slides\""), 160)));
+        }
     }
 
     // NDI, Spout and Blackmagic outputs: each feed draws what's live at its own size, with a transparent

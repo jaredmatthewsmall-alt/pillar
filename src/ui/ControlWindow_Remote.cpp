@@ -92,9 +92,16 @@ Json ControlWindow::remoteState() {
     Json cur = nullptr, slides = Json::array();
     if (cur_.on) {
         cur = {{"key", ss(cur_.key)}, {"kind", ss(cur_.kind == "pres" ? "text" : cur_.kind)}, {"title", ss(cur_.title)}, {"sub", ss(cur_.sub)}};
-        for (const Slide &sl : slides_)
+        QString group;   // every slide carries the group it's in, and that group's colour
+        QColor gc;
+        for (const Slide &sl : slides_) {
+            if (!sl.label.isEmpty()) { group = sl.label; gc = Slides::groupColor(sl.label); }
             slides.push_back({{"label", ss(sl.label)}, {"text", ss(sl.text)}, {"notes", ss(sl.notes)},
-                              {"media", sl.hasMedia() ? Json(ss(pj::str(sl.media, "name", "Media"))) : Json()}});
+                              {"media", sl.hasMedia() ? Json(ss(pj::str(sl.media, "name", "Media"))) : Json()},
+                              {"group", group.isEmpty() ? Json() : Json(ss(group))},
+                              {"color", gc.isValid() ? Json(ss(gc.name())) : Json()},
+                              {"tag", sl.tag.isEmpty() ? Json() : Json(ss(sl.tag))}});
+        }
     }
     Json playlists = Json::array();
     for (const auto &p : pj::at(store, "playlists"))
