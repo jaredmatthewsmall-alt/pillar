@@ -141,7 +141,7 @@ The control window is laid out like ProPresenter:
     - Every slide's caption shows the group it's in.
 21e. **Preview screen:** click **Audience ▾** under the Live preview to switch it between what the audience sees and what the stage display shows.
 22. **Media bin size:** use the Size slider at the right of the media bin's bar.
-23. **Pillar Remote (phone app):** click **Remote** in the toolbar and tick **Allow phones to control Pillar**. In the PillarRemote app tap **Find** (or type the address shown) and enter the PIN.
+23. **Pillar Remote (phone app):** click **Remote** in the toolbar and tick **Allow phones to control Pillar**. In the PillarRemote app tap **Find** (or type the address shown) and enter the PIN. The phone shows each slide as Pillar draws it (pictures, themes, group colours and labels), your songs and presentations, and a picture of every media file.
     - The phone can change slides, open playlist items and songs, go to Bible references or search words, play media, run macros and timers, send stage messages, switch stage layouts, turn screens on or off, and use Black, Logo and Clear. It also shows the live picture.
     - Same Wi-Fi only. When Windows asks about the firewall the first time, allow Pillar on **Private networks**. Five wrong PINs lock that phone out for a minute; **New PIN** disconnects everyone.
     - Technical: HTTP on port 1789 (changeable) and UDP 1790 for Find; `/api/state`, `/api/events`, `/api/cmd`, `/api/preview.jpg` with an `X-PIN` header.

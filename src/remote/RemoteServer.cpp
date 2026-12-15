@@ -220,6 +220,19 @@ void RemoteServer::handle(QTcpSocket *s, const QByteArray &method, const QByteAr
         send(s, 200, jpg, "image/jpeg");
         return;
     }
+    if (path == "/api/slide.jpg" || path == "/api/media.jpg") {
+        const QUrlQuery q(QString::fromUtf8(query));
+        const int w = std::clamp(q.queryItemValue("w").toInt() > 0 ? q.queryItemValue("w").toInt() : 320, 80, 960);
+        QImage img = thumbProvider ? thumbProvider(path == "/api/slide.jpg" ? "slide" : "media", q, w) : QImage();
+        if (img.isNull()) { sendJson(s, 404, {{"ok", false}, {"error", "No picture (yet)"}}); return; }
+        if (img.width() > w) img = img.scaledToWidth(w, Qt::SmoothTransformation);
+        QByteArray jpg;
+        QBuffer b(&jpg);
+        b.open(QIODevice::WriteOnly);
+        img.convertToFormat(QImage::Format_RGB32).save(&b, "JPEG", 80);
+        send(s, 200, jpg, "image/jpeg");
+        return;
+    }
     if (path == "/api/events" && method == "GET") {
         s->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n"
                  "Access-Control-Allow-Origin: *\r\n\r\n");

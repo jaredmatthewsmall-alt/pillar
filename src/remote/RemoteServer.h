@@ -5,6 +5,8 @@
 //   GET  /api/state        full state JSON          (header X-PIN: <pin>)
 //   GET  /api/events       text/event-stream, "event: state" + the same JSON whenever something changes
 //   GET  /api/preview.jpg  picture of the live output (?w=640)
+//   GET  /api/slide.jpg    picture of a slide of the open item (?key=<cur.key>&i=<index>&w=320)
+//   GET  /api/media.jpg    picture of a media file (?folder=<id>&file=<id>&w=320; a video's first frame)
 //   POST /api/cmd          {"cmd": "next", ...}  ->  {"ok": true, ...} or {"ok": false, "error": "..."}
 //
 // The control window owns all state: it pushes state here, and commands are passed to it and answered.
@@ -17,6 +19,7 @@
 #include <QObject>
 #include <QSet>
 #include <QTimer>
+#include <QUrlQuery>
 #include <functional>
 
 class QTcpServer;
@@ -33,6 +36,8 @@ public:
     std::function<Json(const Json &cmd)> commandHandler;
     // The live picture, at most maxWidth wide (null image = nothing to show)
     std::function<QImage(int maxWidth)> previewProvider;
+    // Thumbnails for the phone: "slide" or "media", the request's query, and the width asked for
+    std::function<QImage(const QString &kind, const QUrlQuery &query, int width)> thumbProvider;
 
     // { enabled, port, pin }
     void configure(bool enabled, int port, const QString &pin);

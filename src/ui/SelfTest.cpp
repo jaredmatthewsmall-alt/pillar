@@ -325,6 +325,12 @@ void pillarSelfTest(ControlWindow *w, const QString &dir) {
                 if (!x.contains("group") || !x.contains("color") || !x.contains("tag")) grouped = false;
             check(grouped && pj::at(sl[0], "group").is_string() && pj::at(sl[0], "color").is_string(),
                   "remote slides have group, colour and label: " + QString::fromUtf8(b6.mid(b6.indexOf("\"slides\""), 160)));
+            // and a picture of each slide, the way the slide grid draws it
+            const QByteArray key = QUrl::toPercentEncoding(pj::str(pj::at(st6, "cur"), "key"));
+            auto [c7, b7] = request("/api/slide.jpg?key=" + QString::fromLatin1(key) + "&i=0&w=320", "4321");
+            check(c7 == 200 && b7.startsWith("\xFF\xD8"), QString("remote slide picture (%1, %2 bytes)").arg(c7).arg(b7.size()));
+            auto [c8, b8] = request("/api/slide.jpg?key=gone&i=0", "4321");
+            check(c8 == 404, QString("no picture for an item that isn't open (%1)").arg(c8));
         }
     }
 

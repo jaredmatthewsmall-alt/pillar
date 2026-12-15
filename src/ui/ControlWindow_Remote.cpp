@@ -7,6 +7,7 @@
 #include "core/StageTimer.h"
 #include "remote/RemoteServer.h"
 #include "render/MediaLayer.h"
+#include "render/ThumbCache.h"
 #include "render/SlideView.h"
 
 #include <QRandomGenerator>
@@ -39,6 +40,31 @@ void ControlWindow::wireRemote() {
     remote_->previewProvider = [this](int maxW) {
         const int w = std::clamp(maxW, 160, 1920);
         return preview_ ? preview_->grabFrame(QSize(w, w * 9 / 16)) : QImage();
+    };
+    remote_->thumbProvider = [this](const QString &kind, const QUrlQuery &q, int w) -> QImage {
+        const QSize size(w, w * 9 / 16);
+        if (kind == "media") {
+            Json *f = nullptr;
+            Json *m = findMediaFile(q.queryItemValue("file", QUrl::FullyDecoded), &f);
+            if (!m || !f || pj::str(*f, "id") != q.queryItemValue("folder", QUrl::FullyDecoded)) return QImage();
+            if (pj::str(*m, "type") == "video" && VideoThumbs::instance().get(pj::str(*m, "path")).isNull())
+                return QImage();   // first frame not read yet: the phone asks again
+            return mediaThumb(*m, *f, size);
+        }
+        // A slide of the open item, drawn like the slide grid draws it (theme, background, picture)
+        const int i = q.queryItemValue("i").toInt();
+        if (!cur_.on || q.queryItemValue("key", QUrl::FullyDecoded) != cur_.key || i < 0 || i >= int(slides_.size())) return QImage();
+        const Slide &sl = slides_[i];
+        const Json item = cur_.kind == "bible" ? Json{{"type", "bible"}} : curItem() ? *curItem() : Json();
+        const Json act = cur_.kind == "bible" ? Json() : slideAction(item, i);
+        Json payload = Json{{"text", ""}};
+        if (!sl.hasMedia() || !sl.text.isEmpty()) {
+            payload = sl.renderPayload(i);
+            payload["theme"] = themeForSlide(item, i);
+        }
+        Json media = sl.hasMedia() ? sl.media : pj::at(act, "media").is_object() ? pj::at(act, "media") : Json();
+        ThumbCache::instance().beginPaint();
+        return ThumbCache::instance().get(payload, previewSettings(), media, size, true);
     };
     connect(remote_, &RemoteServer::changed, this, [this] {
         const bool on = pj::boolean(remote_->info(), "on");
@@ -118,6 +144,11 @@ Json ControlWindow::remoteState() {
     std::sort(songs.begin(), songs.end(), [](const Json *a, const Json *b) { return QString::localeAwareCompare(pj::str(*a, "title"), pj::str(*b, "title")) < 0; });
     Json songsJ = Json::array();
     for (const Json *s : songs) songsJ.push_back({{"id", pj::at(*s, "id")}, {"title", ss(pj::str(*s, "title"))}, {"author", ss(pj::str(*s, "author"))}});
+    std::vector<const Json *> pres;
+    for (const auto &p : pj::at(store, "presentations")) pres.push_back(&p);
+    std::sort(pres.begin(), pres.end(), [](const Json *a, const Json *b) { return QString::localeAwareCompare(pj::str(*a, "title"), pj::str(*b, "title")) < 0; });
+    Json presJ = Json::array();
+    for (const Json *p : pres) presJ.push_back({{"id", pj::at(*p, "id")}, {"title", ss(pj::str(*p, "title"))}, {"lib", ss(libName(pj::str(*p, "libId")))}});
     Json mediaJ = Json::array();
     for (const auto &f : pj::at(store, "media")) {
         Json files = Json::array();
@@ -143,6 +174,8 @@ Json ControlWindow::remoteState() {
             {"live", live},
             {"cur", cur},
             {"slides", slides},
+            {"thumbs", true},
+            {"presentations", presJ},   // /api/slide.jpg and /api/media.jpg are there
             {"liveIdx", cur_.on && !liveKey_.isEmpty() && liveKey_ == cur_.key ? liveIdx_ : -1},
             {"playlists", playlists},
             {"plId", ss(plId_)},
@@ -190,6 +223,12 @@ Json ControlWindow::remoteCommand(const Json &c) {
     if (cmd == "song") {
         if (!findSong(pj::str(c, "id"))) return fail("That song is gone.");
         openSong(pj::str(c, "id"));
+        if (pj::boolean(c, "live")) goLive(0);
+        return ok();
+    }
+    if (cmd == "pres") {
+        if (!findPres(pj::str(c, "id"))) return fail("That presentation is gone.");
+        openPres(pj::str(c, "id"));
         if (pj::boolean(c, "live")) goLive(0);
         return ok();
     }
